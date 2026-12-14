@@ -32,7 +32,7 @@ export default function ProductCard({
         {/* Left Image */}
         <Link
           href={`/product/${product.id}`}
-          className="relative flex aspect-[4/5] w-full items-center justify-center overflow-hidden rounded-lg bg-slate-50 sm:w-5/12"
+          className="relative flex aspect-4/5 w-full items-center justify-center overflow-hidden rounded-lg bg-slate-50 sm:w-5/12"
         >
           <Image
             src={product.image}
@@ -105,7 +105,7 @@ export default function ProductCard({
       <div>
         <Link
           href={`/product/${product.id}`}
-          className="relative block aspect-[4/3] w-full overflow-hidden rounded-lg bg-slate-50"
+          className="relative block aspect-4/3 w-full overflow-hidden rounded-lg bg-slate-50"
         >
           <Image
             src={product.image}

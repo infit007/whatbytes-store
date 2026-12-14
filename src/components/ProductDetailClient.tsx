@@ -59,6 +59,7 @@ export default function ProductDetailClient({ product }: { product: Product }) {
                     src={img}
                     alt={`${product.title} view ${idx + 1}`}
                     fill
+                    sizes="80px"
                     className="object-cover"
                   />
                 </button>
