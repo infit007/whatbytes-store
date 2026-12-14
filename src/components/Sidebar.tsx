@@ -16,6 +16,7 @@ interface SidebarProps {
 
 const SLIDER_MIN = 0;
 const SLIDER_MAX = 1000;
+const PRESET_MAX_PRICES = [100, 250, 500, 1000, 5000];
 
 export default function Sidebar({
   selectedCategory,
@@ -98,9 +99,11 @@ export default function Sidebar({
               aria-label="Minimum price"
               onChange={(e) => {
                 const nextMin = Math.min(Number(e.target.value), clampedMax - 10);
-                onPriceChange(nextMin, clampedMax);
+                onPriceChange(nextMin, maxPrice > SLIDER_MAX ? maxPrice : clampedMax);
               }}
-              className="range-slider-thumb absolute inset-0 h-full w-full"
+              className={`range-slider-thumb absolute inset-0 h-full w-full ${
+                clampedMin >= SLIDER_MAX - 100 ? "z-20" : "z-10"
+              }`}
             />
 
             {/* Max Thumb */}
@@ -115,7 +118,7 @@ export default function Sidebar({
                 const nextMax = Math.max(Number(e.target.value), clampedMin + 10);
                 onPriceChange(clampedMin, nextMax);
               }}
-              className="range-slider-thumb absolute inset-0 h-full w-full"
+              className="range-slider-thumb absolute inset-0 z-10 h-full w-full"
             />
           </div>
 
@@ -162,14 +165,21 @@ export default function Sidebar({
           <select
             id="max-price-select"
             value={maxPrice}
-            onChange={(e) => onPriceChange(minPrice, Number(e.target.value))}
+            onChange={(e) => {
+              const nextMax = Number(e.target.value);
+              const nextMin = minPrice > nextMax ? 0 : minPrice;
+              onPriceChange(nextMin, nextMax);
+            }}
             className="mt-2 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 outline-none focus:border-[#0758A8]"
           >
+            {!PRESET_MAX_PRICES.includes(maxPrice) && (
+              <option value={maxPrice}>Up to ${maxPrice}</option>
+            )}
             <option value={100}>Up to $100</option>
             <option value={250}>Up to $250</option>
             <option value={500}>Up to $500</option>
             <option value={1000}>Up to $1000</option>
-            <option value={5000}>5000</option>
+            <option value={5000}>Up to $5000</option>
           </select>
         </div>
       </div>

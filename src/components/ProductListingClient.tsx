@@ -3,7 +3,7 @@
 import React, { useMemo } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { PackageX } from "lucide-react";
-import { CATEGORIES, PRODUCTS } from "@/data/products";
+import { BRANDS, CATEGORIES, PRODUCTS } from "@/data/products";
 import { Category } from "@/types/product";
 import Sidebar from "@/components/Sidebar";
 import ProductCard from "@/components/ProductCard";
@@ -16,11 +16,22 @@ function parseCategory(raw: string | null): Category {
   return match ?? "All";
 }
 
+function parseBrand(raw: string | null): string {
+  if (!raw) return "All";
+  const match = BRANDS.find(
+    (b) => b.toLowerCase() === raw.toLowerCase()
+  );
+  return match ?? "All";
+}
+
 function parsePriceRange(raw: string | null): [number, number] {
   if (!raw) return [0, 1000];
-  const [minStr, maxStr] = raw.split("-");
-  const min = Number(minStr);
-  const max = Number(maxStr);
+  const parts = raw.split("-");
+  if (parts.length !== 2 || parts[0].trim() === "" || parts[1].trim() === "") {
+    return [0, 1000];
+  }
+  const min = Number(parts[0]);
+  const max = Number(parts[1]);
   if (Number.isNaN(min) || Number.isNaN(max)) return [0, 1000];
   return [Math.max(0, min), Math.max(min, max)];
 }
@@ -30,7 +41,7 @@ export default function ProductListingClient() {
   const searchParams = useSearchParams();
 
   const selectedCategory = parseCategory(searchParams.get("category"));
-  const selectedBrand = searchParams.get("brand") || "All";
+  const selectedBrand = parseBrand(searchParams.get("brand"));
   const searchQuery = searchParams.get("q") || "";
   const [minPrice, maxPrice] = parsePriceRange(searchParams.get("price"));
 
@@ -80,7 +91,8 @@ export default function ProductListingClient() {
         !q ||
         product.title.toLowerCase().includes(q) ||
         product.description.toLowerCase().includes(q) ||
-        product.category.toLowerCase().includes(q);
+        product.category.toLowerCase().includes(q) ||
+        product.brand.toLowerCase().includes(q);
 
       return matchesCategory && matchesBrand && matchesPrice && matchesSearch;
     });

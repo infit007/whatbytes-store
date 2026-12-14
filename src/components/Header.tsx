@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Search, ShoppingCart, User } from "lucide-react";
@@ -11,15 +11,22 @@ export default function Header() {
     const router = useRouter();
     const pathname = usePathname();
     const searchParams = useSearchParams();
-    const [query, setQuery] = useState(searchParams.get("q") || "");
+    const urlQuery = searchParams.get("q") || "";
+    const [draftQuery, setDraftQuery] = useState<string | null>(null);
+    const [prevUrlQuery, setPrevUrlQuery] = useState(urlQuery);
 
-    useEffect(() => {
-        setQuery(searchParams.get("q") || "");
-    }, [searchParams]);
+    if (urlQuery !== prevUrlQuery) {
+        setPrevUrlQuery(urlQuery);
+        if (urlQuery === "") {
+            setDraftQuery(null);
+        }
+    }
+
+    const query = draftQuery ?? urlQuery;
 
     const handleSearchChange = (e: React.ChangeEvent<HTMLInputElement>) => {
         const value = e.target.value;
-        setQuery(value);
+        setDraftQuery(value);
 
         const params = new URLSearchParams(searchParams.toString());
         if (value.trim()) {
@@ -43,6 +50,7 @@ export default function Header() {
         } else {
             params.delete("q");
         }
+        setDraftQuery(null);
         router.push(params.toString() ? `/?${params.toString()}` : "/");
     };
 
@@ -52,6 +60,7 @@ export default function Header() {
                 {/* Left: Logo */}
                 <Link
                     href="/"
+                    onClick={() => setDraftQuery(null)}
                     className="text-3xl font-bold tracking-tight text-white hover:opacity-95"
                 >
                     Logo
@@ -69,6 +78,12 @@ export default function Header() {
                     <input
                         type="text"
                         value={query}
+                        onFocus={() => {
+                            if (draftQuery === null) setDraftQuery(urlQuery);
+                        }}
+                        onBlur={() => {
+                            if (pathname === "/") setDraftQuery(null);
+                        }}
                         onChange={handleSearchChange}
                         placeholder="Search for products..."
                         aria-label="Search for products"

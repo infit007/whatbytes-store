@@ -1,6 +1,6 @@
 "use client";
 
-import React, { createContext, useContext, useEffect, useState } from "react";
+import React, { createContext, useContext, useSyncExternalStore } from "react";
 import { CartItem, Product } from "../types/product";
 
 interface CartContextValue {
@@ -15,47 +15,88 @@ interface CartContextValue {
 
 const CartContext = createContext<CartContextValue | undefined>(undefined);
 const CART_STORAGE_KEY = "whatbytes_cart_items";
+const EMPTY_CART: CartItem[] = [];
+
+const listeners = new Set<() => void>();
+let cachedRaw: string | null = null;
+let cachedItems: CartItem[] = EMPTY_CART;
+
+function getSnapshot(): CartItem[] {
+    if (typeof window === "undefined") return EMPTY_CART;
+    try {
+        const raw = window.localStorage.getItem(CART_STORAGE_KEY);
+        if (!raw) {
+            cachedRaw = null;
+            cachedItems = EMPTY_CART;
+            return EMPTY_CART;
+        }
+        if (raw === cachedRaw) {
+            return cachedItems;
+        }
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) {
+            cachedRaw = raw;
+            cachedItems = parsed;
+            return cachedItems;
+        }
+        return EMPTY_CART;
+    } catch (err) {
+        console.error("Failed to read cart from localStorage:", err);
+        return EMPTY_CART;
+    }
+}
+
+function getServerSnapshot(): CartItem[] {
+    return EMPTY_CART;
+}
+
+function subscribe(listener: () => void): () => void {
+    listeners.add(listener);
+    const onStorage = (event: StorageEvent) => {
+        if (event.key === null || event.key === CART_STORAGE_KEY) {
+            cachedRaw = null;
+            listener();
+        }
+    };
+    window.addEventListener("storage", onStorage);
+    return () => {
+        listeners.delete(listener);
+        window.removeEventListener("storage", onStorage);
+    };
+}
+
+function writeCart(nextItems: CartItem[]) {
+    if (typeof window === "undefined") return;
+    try {
+        const raw = JSON.stringify(nextItems);
+        window.localStorage.setItem(CART_STORAGE_KEY, raw);
+        cachedRaw = raw;
+        cachedItems = nextItems;
+    } catch (err) {
+        console.error("Failed to persist cart to localStorage:", err);
+    }
+    listeners.forEach((listener) => listener());
+}
 
 export function CartProvider({ children }: { children: React.ReactNode }) {
-    const [items, setItems] = useState<CartItem[]>([]);
-    const [hydrated, setHydrated] = useState(false);
-
-    useEffect(() => {
-        try {
-            const saved = localStorage.getItem(CART_STORAGE_KEY);
-            if (saved) setItems(JSON.parse(saved));
-        } catch (err) {
-            console.error("Failed to read cart from localStorage:", err);
-        } finally {
-            setHydrated(true);
-        }
-    }, []);
-
-    useEffect(() => {
-        if (!hydrated) return;
-        try {
-            localStorage.setItem(CART_STORAGE_KEY, JSON.stringify(items));
-        } catch (err) {
-            console.error("Failed to persist cart to localStorage:", err);
-        }
-    }, [items, hydrated]);
+    const items = useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
 
     const addToCart = (product: Product, quantity = 1) => {
-        setItems((prev) => {
-            const existing = prev.find((i) => i.product.id === product.id);
-            if (existing) {
-                return prev.map((i) =>
-                    i.product.id === product.id
-                        ? { ...i, quantity: i.quantity + quantity }
-                        : i
-                );
-            }
-            return [...prev, { product, quantity }];
-        });
+        const current = getSnapshot();
+        const existing = current.find((i) => i.product.id === product.id);
+        const nextItems = existing
+            ? current.map((i) =>
+                  i.product.id === product.id
+                      ? { ...i, quantity: i.quantity + quantity }
+                      : i
+              )
+            : [...current, { product, quantity }];
+        writeCart(nextItems);
     };
 
     const removeFromCart = (productId: string) => {
-        setItems((prev) => prev.filter((i) => i.product.id !== productId));
+        const current = getSnapshot();
+        writeCart(current.filter((i) => i.product.id !== productId));
     };
 
     const updateQuantity = (productId: string, quantity: number) => {
@@ -63,14 +104,15 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
             removeFromCart(productId);
             return;
         }
-        setItems((prev) =>
-            prev.map((i) =>
+        const current = getSnapshot();
+        writeCart(
+            current.map((i) =>
                 i.product.id === productId ? { ...i, quantity } : i
             )
         );
     };
 
-    const clearCart = () => setItems([]);
+    const clearCart = () => writeCart([]);
 
     const totalItems = items.reduce((sum, item) => sum + item.quantity, 0);
     const subtotal = items.reduce(

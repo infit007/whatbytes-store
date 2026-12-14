@@ -1,17 +1,23 @@
 "use client";
 
-import React from "react";
+import React, { useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { ArrowLeft, Minus, Plus, ShoppingBag, Trash2 } from "lucide-react";
+import { ArrowLeft, CheckCircle2, Minus, Plus, ShoppingBag, Trash2 } from "lucide-react";
 import { useCart } from "@/context/CartContext";
 
 export default function CartPage() {
   const { items, subtotal, updateQuantity, removeFromCart, clearCart } =
     useCart();
+  const [checkoutComplete, setCheckoutComplete] = useState(false);
 
   const shipping = subtotal > 0 ? (subtotal >= 200 ? 0 : 15) : 0;
   const total = subtotal + shipping;
+
+  const handleCheckout = () => {
+    clearCart();
+    setCheckoutComplete(true);
+  };
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6">
@@ -25,7 +31,24 @@ export default function CartPage() {
         </Link>
       </div>
 
-      {items.length === 0 ? (
+      {checkoutComplete ? (
+        <div className="flex flex-col items-center justify-center rounded-2xl bg-white px-6 py-16 text-center shadow-sm ring-1 ring-slate-100">
+          <CheckCircle2 size={48} className="text-emerald-600" />
+          <h2 className="mt-4 text-2xl font-bold text-[#002244]">
+            Order Placed Successfully!
+          </h2>
+          <p className="mt-2 max-w-md text-sm text-slate-600">
+            Thank you for shopping with Whatbytes Store. Your order has been
+            confirmed.
+          </p>
+          <Link
+            href="/"
+            className="mt-6 rounded-lg bg-[#0758A8] px-6 py-2.5 text-sm font-semibold text-white transition hover:bg-[#054585]"
+          >
+            Continue Shopping
+          </Link>
+        </div>
+      ) : items.length === 0 ? (
         <div className="flex flex-col items-center justify-center rounded-2xl bg-white px-6 py-16 text-center shadow-sm ring-1 ring-slate-100">
           <ShoppingBag size={48} className="text-slate-300" />
           <h2 className="mt-4 text-xl font-semibold text-slate-800">
@@ -58,6 +81,7 @@ export default function CartPage() {
                     src={product.image}
                     alt={product.title}
                     fill
+                    sizes="96px"
                     className="object-cover"
                   />
                 </Link>
@@ -150,7 +174,7 @@ export default function CartPage() {
 
             <button
               type="button"
-              onClick={() => alert("Checkout successful! Thank you for your order.")}
+              onClick={handleCheckout}
               className="mt-6 w-full rounded-lg bg-[#0758A8] py-3 text-sm font-semibold text-white transition hover:bg-[#054585]"
             >
               Proceed to Checkout
